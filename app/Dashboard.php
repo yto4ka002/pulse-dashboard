@@ -52,6 +52,6 @@ class Dashboard
         $updated = $scope->min('synced_at');
         $lead = (string) $request->session()->get('github_id') === (string) config('dashboard.lead') && ! $demo && config('dashboard.lead');
 
-        return compact('demo', 'projects', 'project', 'days', 'tab', 'queue', 'late', 'merged', 'review', 'errors', 'total', 'passed', 'rate', 'series', 'failed', 'updated', 'lead');
+        return compact('demo', 'projects', 'project', 'days', 'start', 'tab', 'queue', 'late', 'merged', 'review', 'errors', 'total', 'passed', 'rate', 'series', 'failed', 'updated', 'lead');
     }
 }

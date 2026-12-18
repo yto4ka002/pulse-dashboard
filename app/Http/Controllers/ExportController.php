@@ -22,8 +22,8 @@ class ExportController extends Controller
             $write(preg_match('/^[=+\-@]/', $project) ? "'".$project : $project, $d['days'], $d['queue']->count(), $d['late'], $d['review'], $d['merged']->count(), $d['passed'], $d['errors']->count(), $d['rate'] ?? 'Нет данных');
             $write();
             $write('Дата (UTC)', 'Слито PR');
-            foreach ($d['series'] as $date => $count) {
-                $write($date, $count);
+            foreach (array_values($d['series']) as $offset => $count) {
+                $write($d['start']->addDays($offset)->toDateString(), $count);
             }
             fclose($out);
         }, $name, ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
