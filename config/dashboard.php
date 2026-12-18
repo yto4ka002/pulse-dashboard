@@ -2,7 +2,7 @@
 
 return [
     'demo' => env('DASHBOARD_DEMO', false),
-    'members' => array_filter(explode(',', env('TEAM_IDS', ''))),
+    'members' => array_values(array_filter(array_map('trim', explode(',', env('TEAM_IDS', ''))))),
     'lead' => env('LEAD_ID'),
     'client' => env('GITHUB_CLIENT_ID'),
     'secret' => env('GITHUB_CLIENT_SECRET'),
