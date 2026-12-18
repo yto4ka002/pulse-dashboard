@@ -1,0 +1,70 @@
+*{box-sizing:border-box}
+:root{--ink:#172038;--muted:#64718a;--purple:#6156df;--line:#e2e6ef;--green:#108364}
+body{margin:0;background:#f6f7fb;color:var(--ink);font:14px/1.5 "Segoe UI",Arial,sans-serif}
+.wrap{width:min(1240px,93%);margin:auto}
+header,.card,button,select,input,.btn{background:white;border:1px solid var(--line)}
+header{border-width:0 0 1px}
+.row,nav,.brand,button,.btn,.tag,.actions,.legend{display:flex;align-items:center;gap:10px}
+.row{justify-content:space-between}
+nav{height:72px;gap:32px}
+a{color:inherit;text-decoration:none}
+.brand{font-size:23px;font-weight:750;letter-spacing:-.8px}
+.logo{background:var(--purple);padding:6px;border-radius:11px;color:white;width:36px;height:36px}
+.links{display:flex;height:100%;gap:26px;margin-left:18px}
+.links a{display:grid;align-items:center;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;padding-top:3px}
+.links a.active,.links a:hover{color:var(--purple);border-color:var(--purple)}
+.push{margin-left:auto}
+.avatar,.icon{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#ebe9ff;color:#5143bd;font-weight:650}
+.avatar{font-size:12px}
+h1,h2,p{margin:0}
+h1{font-size:30px;letter-spacing:-1px}
+h2{font-size:18px;letter-spacing:-.35px}
+small,.muted,time{color:var(--muted);font-size:13px}
+.heading{margin:32px 0 24px;flex-wrap:wrap}
+.heading p{margin-top:5px}
+button,input,select,.btn{color:inherit;font:inherit;border-radius:9px;padding:0 14px;min-height:40px;font-weight:500;max-width:100%}
+button,select,.btn{cursor:pointer}
+button:hover,select:hover,.btn:hover{border-color:var(--purple)}
+.primary{background:var(--purple);color:white;border-color:transparent}
+.primary:hover{background:#493ac9}
+.actions{flex-wrap:wrap}
+.card{border-radius:16px;box-shadow:0 2px 4px #18245204;padding:22px;min-width:0}
+.grid,.stats{display:grid;gap:18px;margin-bottom:18px}
+.stats{grid-template-columns:repeat(4,1fr)}
+.grid{grid-template-columns:1.85fr 1fr}
+.value{font-size:34px;letter-spacing:-1px;font-weight:650;margin:5px 0}
+.stat{font-weight:600;color:#526078}
+.icon{border-radius:10px}
+.blue{color:#2866cd;background:#e8f1ff}
+.green{color:var(--green);background:#def7ef}
+.orange{color:#af5c10;background:#fff0dd}
+.red{color:#ba3748;background:#ffeaef}
+.tag{display:inline-flex;font-size:12px;border-radius:6px;padding:4px 9px;font-weight:600;gap:6px}
+.dot{display:inline-block;width:8px;height:8px;background:currentColor;border-radius:50%}
+.chart{width:100%;display:block;margin-top:12px;overflow:visible}
+.plot{display:flex;flex-direction:column;justify-content:space-between}
+.ringbox{display:grid;place-items:center;margin:15px 0}
+.ring{display:grid;place-items:center;border-radius:50%;width:166px;aspect-ratio:1;background:conic-gradient(#22b68b var(--ok),#f47978 0)}
+.hole{border-radius:50%;width:77%;aspect-ratio:1;background:white;display:grid;place-content:center;text-align:center}
+.hole b{font-size:27px}
+.legend{gap:7px}
+.legend b{margin-left:auto}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tabs a{font-weight:600;color:var(--muted);padding:8px 13px;border-radius:8px}
+.tabs a.active{background:#eeecff;color:#5546d3}
+.table{padding:0;overflow:hidden}
+.table .top{padding:16px 21px;flex-wrap:wrap}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left}
+th,td{padding:14px 22px;border-top:1px solid #edf0f5}
+th{font-size:12px;background:#fafbfe;color:var(--muted);font-weight:600}
+tbody tr:hover{background:#fafaff}
+td:first-child{font-weight:600;max-width:470px;overflow:hidden;text-overflow:ellipsis}
+td a:hover{color:var(--purple);text-decoration:underline}
+.note{padding:14px 18px;border-radius:10px;margin-bottom:18px}
+footer{padding:22px 0 42px}
+.center{max-width:470px;margin:12vh auto}
+.center p{margin:18px 0}
+[hidden]{display:none!important}
+@media(max-width:980px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.links{display:none}.heading{margin-top:19px}nav{gap:12px}}
+@media(max-width:600px){.card:not(.table){padding:14px}.stats,.grid{gap:10px;margin-bottom:10px}.stat{font-size:12px}.value{font-size:25px}.icon{display:none}h1{font-size:25px}.tabs a{padding:6px 7px}.actions{gap:6px}select,button,input,.btn{padding:0 8px;font-size:13px}.table .top{padding:12px}.brand{font-size:20px}nav{height:60px}.optional{display:none}.chart{min-width:490px}.plot{overflow:auto}.heading .actions{width:100%}.heading select:first-child{flex:1;min-width:135px}.avatar{flex-shrink:0}}
