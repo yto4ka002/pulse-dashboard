@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Dashboard;
 use App\GitHubSync;
+use App\Workspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -16,7 +17,7 @@ class TeamController extends Controller
             return app()->environment(['local', 'testing']);
         }
 
-        return in_array((string) $request->session()->get('github_id'), config('dashboard.members'), true);
+        return Workspace::members()->get((string) $request->session()->get('github_id'))?->state === 'active';
     }
 
     public function index(Request $request, Dashboard $dashboard)
@@ -44,8 +45,9 @@ class TeamController extends Controller
             'client_id' => config('dashboard.client'), 'client_secret' => config('dashboard.secret'), 'code' => $request->string('code')->toString(), 'redirect_uri' => config('app.url').'/callback',
         ])->json('access_token');
         abort_unless($token, 403);
-        $id = (string) Http::withToken($token)->withoutRedirecting()->get('https://api.github.com/user')->json('id');
-        abort_unless($id && in_array($id, config('dashboard.members'), true), 403);
+        $user = Http::withToken($token)->withoutRedirecting()->get('https://api.github.com/user')->json();
+        $id = (string) ($user['id'] ?? '');
+        abort_unless(Workspace::signIn($id, $user['login'] ?? null), 403);
         $request->session()->regenerate();
         $request->session()->put('github_id', $id);
 
@@ -54,7 +56,7 @@ class TeamController extends Controller
 
     public function refresh(Request $request, GitHubSync $sync)
     {
-        abort_unless(self::allowed($request) && ! config('dashboard.demo') && config('dashboard.lead') && (string) $request->session()->get('github_id') === (string) config('dashboard.lead'), 403);
+        abort_unless(self::allowed($request) && ! config('dashboard.demo') && Workspace::manager(), 403);
 
         return back()->with('notice', $sync->refresh() ? 'Данные обновлены' : 'Не все проекты удалось обновить');
     }
