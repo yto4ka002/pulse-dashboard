@@ -21,9 +21,9 @@ $unread=App\Bulletin::items(App\Workspace::actor())->where('seen',false)->count(
 @endforeach
 <div class="railfoot">Pulse · Engineering<br><small>Время в UTC</small></div></aside>
 <header><nav class="wrap"><button id="menu" aria-label="Меню">☰</button><button id="find">Поиск <kbd>Ctrl K</kbd></button>
-<span class="push tag blue">{{ config('dashboard.demo')?'Демо':(App\Workspace::manager()?'Руководитель':'Разработчик') }}</span>
+<span class="push tag blue">{{ config('dashboard.demo')?'Демо':(App\Workspace::localAccess()?'GitHub · локально':(App\Workspace::manager()?'Руководитель':'Разработчик')) }}</span>
 <button id="theme" title="Сменить тему" aria-label="Сменить тему">◐</button>
-@if(!config('dashboard.demo'))<form action="/logout" method="post">@csrf<button>Выйти</button></form>@endif
+@if(!config('dashboard.demo')&&!App\Workspace::localAccess())<form action="/logout" method="post">@csrf<button>Выйти</button></form>@endif
 </nav></header>
 <dialog id="finder"><div class="row"><input type="search" placeholder="Задачи, проекты, люди, PR…" aria-label="Глобальный поиск" maxlength="100"><button data-close>Esc</button></div><div id="results"></div></dialog>
 @endif

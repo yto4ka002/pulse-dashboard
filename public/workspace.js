@@ -83,3 +83,19 @@ document.querySelectorAll('[data-tip]').forEach(point => {
     };
     point.onblur = point.onmouseleave = () => tip.hidden = true;
 });
+
+const aiForm = byId('ai');
+aiForm?.addEventListener('submit',async event => {
+    event.preventDefault();
+    const output = byId('answer');
+    const button = aiForm.querySelector('button');
+    button.disabled = true;
+    output.textContent = 'Gemini анализирует показатели…';
+    try {
+        const response = await fetch(aiForm.action, {method:'POST', body:new FormData(aiForm), headers:{Accept:'application/json'}});
+        const data = await response.json();
+        output.textContent = data.summary || data.error || (response.status === 429 ? 'Подождите минуту и попробуйте снова.' : 'Обновите страницу и повторите запрос.');
+    } catch {
+        output.textContent = 'Не удалось получить сводку. Повторите позже.';
+    } finally { button.disabled = false; }
+});

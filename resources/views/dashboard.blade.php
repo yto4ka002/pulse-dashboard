@@ -28,7 +28,16 @@ $cards=[
 ['Слито PR',$merged->count(),'За выбранный период','','M6 7v10 M6 7c0 6 12 3 12 10 M8 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M8 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M20 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0','merged'],
 ['Успешность CI',is_null($rate)?'Нет данных':"$rate%","Успешно $passed из $total",'green','M8 12l3 3 5-6 M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0','errors']
 ];
+if(!$demo)$cards[1]=['Коммиты',$commits->count(),'Авторов · '.$authors->count(),'blue','M3 12h5m8 0h5 M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0','commits'];
 @endphp
+@if(!$demo)
+<section class="card block assistant">
+<form class="row" id="ai" method="post" action="/summary?{{ http_build_query(compact('project','days')) }}">@csrf
+<div><h2>✦ Сводка Gemini</h2><small>Только числовые показатели за {{ $days }} дней и состояние задач команды</small></div>
+<button class="primary" @disabled(!config('dashboard.gemini'))>{{ config('dashboard.gemini')?'Составить сводку':'Нужен ключ Gemini' }}</button></form>
+<p aria-live="polite" id="answer"></p>
+</section>
+@endif
 <div class="stats">
 @foreach($cards as [$name,$value,$hint,$tone,$path,$target])
 <a class="card" href="{{ request()->fullUrlWithQuery(['tab'=>$target]) }}#activity">
@@ -45,38 +54,47 @@ $cards=[
 <div><small>Сравнение с {{ $before->format('d.m') }} — {{ $start->subDay()->format('d.m') }}</small>
 <p>Слияния <b>{{ $delta>0?'+':'' }}{{ $delta }}</b> · было {{ $previous }}</p>
 <p>CI <b>{{ $change===null?'нет сравнения':($change>0?'+':'').$change.' п. п.' }}</b></p></div>
-<div>@include('heat')</div></section>
+<div>@include('heat',['activity'=>$demo?$activity:$commitDays,'unit'=>$demo?'Слияния':'Коммиты'])</div></section>
 <div class="grid">
 <section class="card plot">
-<div class="row"><h2>Динамика слияний</h2><small class="legend"><i class="dot" style="color:#6156df"></i> Слито PR</small></div>
-@include('chart')
+<div class="row"><h2>{{ $demo?'Динамика слияний':'Коммиты по дням' }}</h2><small class="legend"><i class="dot" style="color:#6156df"></i> {{ $demo?'Слито PR':'Коммиты' }}</small></div>
+@include('chart',['series'=>$demo?$series:$commitSeries])
 </section>
 <section class="card plot">
+@if(!$demo)
+<div class="row"><h2>Вклад по авторам</h2><small>{{ $commits->count() }} всего</small></div>
+<div class="authors">@forelse($authors as $author=>$amount)
+<a href="/team" class="row"><span>{{ $author }}</span><b>{{ $amount }}</b></a>
+<progress max="{{ $commits->count() }}" value="{{ $amount }}"></progress>
+@empty<p>Нет коммитов за период</p>@endforelse</div>
+<small>Основная ветка · {{ $project?$projects[$project]->slug:$projects->pluck('slug')->implode(', ') }}</small>
+@else
 <div class="row"><h2>Запуски CI</h2><small>{{ $total }} всего</small></div>
 <div class="ringbox"><div class="ring" style="--ok:{{ $rate??0 }}%;{{ !$total?'background:#e8eaf0':'' }}"><div class="hole"><b>{{ $total ? $rate.'%' : '—' }}</b><small>{{ $total?'успешно':'Нет данных' }}</small></div></div></div>
 <div><div class="legend"><i class="dot" style="color:#22b68b"></i>Успешные<b>{{ $passed }}</b></div>
 <a class="legend" href="{{ request()->fullUrlWithQuery(['tab'=>'errors']) }}#activity"><i class="dot" style="color:#f47978"></i>С ошибкой<b>{{ $errors->count() }}</b></a></div>
+@endif
 </section>
 </div>
 <section class="card table" id="activity">
 <div class="row top"><div class="tabs">
-@foreach(['queue'=>'Очередь ревью','merged'=>'Слияния','errors'=>'Ошибки CI'] as $key=>$label)
+@foreach(($demo?[]:['commits'=>'Коммиты'])+['queue'=>'Очередь ревью','merged'=>'Слияния','errors'=>'Ошибки CI'] as $key=>$label)
 <a class="{{ $tab===$key?'active':'' }}" href="{{ request()->fullUrlWithQuery(['tab'=>$key]) }}#activity">{{ $label }} · {{ $$key->count() }}</a>
 @endforeach
 </div>
 <input type="search" id="search" aria-label="Поиск по таблице" placeholder="Поиск по таблице">
 </div>
 <div class="scroll"><table>
-<thead><tr><th>{{ $tab==='errors'?'Процесс':'Запрос на слияние' }}</th><th>Репозиторий</th><th>{{ $tab==='errors'?'Попытка':'Автор' }}</th><th>{{ $tab==='queue'?'Время ожидания':'Дата · UTC' }}</th></tr></thead>
+<thead><tr><th>{{ $tab==='errors'?'Процесс':($tab==='commits'?'Коммит':'Запрос на слияние') }}</th><th>Репозиторий</th><th>{{ $tab==='errors'?'Попытка':'Автор' }}</th><th>{{ $tab==='queue'?'Время ожидания':'Дата · UTC' }}</th></tr></thead>
 <tbody>
 @foreach($$tab as $item)
 <tr data-item><td>
 @if(!$demo)<a href="{{ $item->url }}" target="_blank" rel="noopener noreferrer">@endif
-<span class="muted">#{{ $item->number??$item->run }}</span> &nbsp;{{ $item->title??$item->workflow }} {{ $demo?'':'↗' }}
+<span class="muted">{{ $tab==='commits'?substr($item->sha,0,7):'#'.($item->number??$item->run) }}</span> &nbsp;{{ $item->subject??$item->title??$item->workflow }} {{ $demo?'':'↗' }}
 @if(!$demo)</a>@endif
 </td><td>{{ $item->slug }}</td><td>{{ $item->author??$item->attempt }}</td>
 <td>@if($tab==='queue')<span class="tag {{ $item->alert['late']?'orange':'blue' }}">{{ $item->alert['age'] }}</span>
-@else{{ date('d.m.Y H:i',strtotime($item->merged??$item->finished)) }}@endif</td></tr>
+@else{{ date('d.m.Y H:i',strtotime($item->committed_at??$item->merged??$item->finished)) }}@endif</td></tr>
 @endforeach
 <tr id="empty" @if($$tab->isNotEmpty()) hidden @endif><td colspan="4" class="muted">Нет записей по выбранным условиям</td></tr>
 </tbody></table></div></section>

@@ -8,7 +8,8 @@ body{font:11pt "DejaVu Sans";color:#172038;margin:18px}h1{font-size:23pt;color:#
 <table><tr><td>Слито PR</td><td>{{ $merged->count() }}</td><td>Предыдущий период</td><td>{{ $previous }}</td></tr>
 <tr><td>Успех CI</td><td>{{ $rate===null?'—':$rate.'%' }}</td><td>Предыдущий период</td><td>{{ $oldRate===null?'—':$oldRate.'%' }}</td></tr>
 <tr><td>Ждут ревью</td><td>{{ $queue->count() }}</td><td>Медиана ожидания</td><td>{{ $review }}</td></tr></table>
-<h2>Слияния по дням</h2>
+<h2>{{ $demo?'Слияния по дням':'Коммиты за период · '.$commits->count() }}</h2>
+@php($series=$demo?$series:$commitSeries)
 <table class="bars"><tr>@foreach($series as $date=>$v)<td width="{{ 100/$days }}%">{{ $v }}<div class="bar" style="height:{{ max(1,100*$v/max(1,max($series))) }}px"></div>{{ $loop->index%ceil($days/7)===0?substr($date,0,2):'' }}</td>@endforeach</tr></table>
 <h2>Индекс здоровья · {{ $score??'нет данных CI' }} {{ $score!==null?'/ 100':'' }}</h2>
 @foreach($costs as $label=>$cost)<div>{{ $label }} · −{{ $cost }}</div>@endforeach
