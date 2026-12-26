@@ -38,4 +38,11 @@ Route::post('/summary', function (Request $request, Dashboard $dashboard, Gemini
     }
 })->middleware('throttle:5,1,summary');
 
-Route::get('/health', fn () => response()->json(['status' => 'ok']));	
+Route::get('/health', function () {
+    if (config('dashboard.container') && ! (config('dashboard.client') && config('dashboard.secret'))) {
+        abort_unless(TeamController::allowed(request()), 503);
+    }
+    Illuminate\Support\Facades\DB::table('git_commits')->exists();
+
+    return response()->json(['status' => 'ok']);
+});

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'container' => env('PULSE_CONTAINER', false),
     'local_access' => env('PULSE_LOCAL_ACCESS', false),
     'gemini' => env('GEMINI_API_KEY'),
     'model' => env('GEMINI_MODEL', 'gemini-3.1-flash-lite'),

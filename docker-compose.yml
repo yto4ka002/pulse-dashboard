@@ -1,40 +1,53 @@
 name: pulse
 
+x-pulse: &pulse
+  build: .
+  init: true
+  restart: unless-stopped
+  volumes:
+    - pulse-data:/var/lib/pulse
+  environment:
+    APP_ENV: local
+    APP_DEBUG: "false"
+    APP_URL: http://127.0.0.1:8000
+    APP_NAME: Pulse
+    LOG_CHANNEL: stderr
+    DB_CONNECTION: sqlite
+    DB_DATABASE: /var/lib/pulse/database.sqlite
+    SESSION_DRIVER: database
+    CACHE_STORE: database
+    DASHBOARD_DEMO: "${DASHBOARD_DEMO:-false}"
+    PULSE_LOCAL_ACCESS: "${PULSE_DOCKER_LOCAL_ACCESS:-true}"
+    PULSE_CONTAINER: "true"
+    GITHUB_PROJECTS: "${GITHUB_PROJECTS:-yto4ka002/pulse-dashboard}"
+    GITHUB_READ_TOKEN: "${GITHUB_READ_TOKEN:-}"
+    GITHUB_CLIENT_ID: "${GITHUB_CLIENT_ID:-}"
+    GITHUB_CLIENT_SECRET: "${GITHUB_CLIENT_SECRET:-}"
+    TEAM_IDS: "${TEAM_IDS:-249853300,249831301,370141547}"
+    LEAD_ID: "${LEAD_ID:-249853300}"
+    GEMINI_MODEL: "${GEMINI_MODEL:-gemini-3.1-flash-lite}"
+    GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+    TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+    TELEGRAM_CHAT_ID: "${TELEGRAM_CHAT_ID:-}"
+
 services:
   app:
-    build: .
-    image: pulse:local
+    <<: *pulse
     ports:
-      - "8000:8000"
-    volumes:
-      - ./.env:/var/www/html/.env
-      - ./database:/var/www/html/database
-      - ./storage:/var/www/html/storage
-    environment:
-      APP_KEY: "base64:J02YlTVopmqmIJ1SOw2rNrQoYumXzppm1ECcjO/+pGE="
-      DB_SEED: "true"          
-      LOG_CHANNEL: stderr
-    restart: unless-stopped
+      - "127.0.0.1:8000:8000"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/health >/dev/null || exit 1"]
-      interval: 30s
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/health"]
+      interval: 10s
       timeout: 5s
-      retries: 3
+      retries: 5
       start_period: 30s
-      start_interval: 10s
 
   scheduler:
-    build: .
-    image: pulse:local
-    pull_policy: never
-    volumes:
-      - ./.env:/var/www/html/.env
-      - ./database:/var/www/html/database
-      - ./storage:/var/www/html/storage
-    environment:
-      APP_KEY: "base64:J02YlTVopmqmIJ1SOw2rNrQoYumXzppm1ECcjO/+pGE="
-      LOG_CHANNEL: stderr
-    entrypoint: ["php", "artisan", "schedule:work"]   # ваш dashboard:sync каждые 15 мин
+    <<: *pulse
+    command: ["php", "artisan", "schedule:work"]
     depends_on:
-      app: { condition: service_healthy }
-    restart: unless-stopped
+      app:
+        condition: service_healthy
+
+volumes:
+  pulse-data:

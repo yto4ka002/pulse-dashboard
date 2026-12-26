@@ -1,19 +1,24 @@
 #!/bin/sh
-set -e
+set -eu
 cd /var/www/html
+umask 077
 
-mkdir -p storage/framework/cache/data storage/framework/sessions \
-         storage/framework/views storage/logs bootstrap/cache database
-
-[ -f .env ] || cp .env.example .env
-[ -f database/database.sqlite ] || touch database/database.sqlite
-
-if [ -z "${APP_KEY:-}" ] && ! grep -q "^APP_KEY=base64:" .env; then
-  php artisan key:generate --force
+# The scheduler starts only after the web container has initialized this volume.
+key=/var/lib/pulse/app-key
+if [ ! -s "$key" ]; then
+    php -r 'echo "base64:", base64_encode(random_bytes(32));' > "$key.tmp"
+    mv "$key.tmp" "$key"
 fi
+APP_KEY=$(cat "$key")
+export APP_KEY
+php artisan package:discover --no-interaction
 
-php artisan package:discover --ansi || true
-php artisan migrate --force
-[ "${DB_SEED:-false}" = "true" ] && php artisan db:seed --force
-
+if [ "${3:-}" = "serve" ]; then
+    touch "$DB_DATABASE"
+    php artisan migrate --force --no-interaction
+    if [ "${DASHBOARD_DEMO:-false}" = true ] && [ ! -f /var/lib/pulse/demo-seeded ]; then
+        php artisan db:seed --force --no-interaction
+        touch /var/lib/pulse/demo-seeded
+    fi
+fi
 exec "$@"

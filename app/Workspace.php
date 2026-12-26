@@ -23,7 +23,8 @@ class Workspace
     {
         return config('dashboard.local_access') && ! config('dashboard.demo') && app()->environment('local')
             && PHP_SAPI === 'cli-server' && ! config('dashboard.client') && ! config('dashboard.secret')
-            && request()->server('REMOTE_ADDR') === '127.0.0.1' && request()->getHost() === '127.0.0.1'
+            && (request()->server('REMOTE_ADDR') === '127.0.0.1' || config('dashboard.container'))
+            && in_array(request()->getHost(), ['127.0.0.1', 'localhost'], true)
             && ! request()->headers->has('X-Forwarded-For') && ! request()->headers->has('Forwarded');
     }
 
