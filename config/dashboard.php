@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'bot' => env('TELEGRAM_BOT_TOKEN'),
+    'chat' => env('TELEGRAM_CHAT_ID'),
     'demo' => env('DASHBOARD_DEMO', false),
     'members' => array_values(array_filter(array_map('trim', explode(',', env('TEAM_IDS', ''))))),
     'lead' => env('LEAD_ID'),
