@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TeamController;
+use App\Http\Controllers\WorkController;
 use Illuminate\Support\Facades\Route;
 
 Route::controller(TeamController::class)->group(function () {
@@ -12,3 +14,13 @@ Route::controller(TeamController::class)->group(function () {
     Route::post('/logout', 'logout');
 });
 Route::get('/export', ExportController::class);
+
+Route::controller(WorkController::class)->group(function () {
+    Route::get('/{page}', 'page')->whereIn('page', ['board', 'sprints', 'team', 'calendar', 'notifications', 'reports', 'history']);
+    Route::match(['post', 'delete'], '/work/{kind}/{id?}', 'save')->whereIn('kind', ['tickets', 'cycles', 'agenda'])->where('id', '[1-9][0-9]*');
+    Route::post('/members', 'member');
+    Route::post('/read', 'read');
+});
+
+Route::get('/export.pdf', [ReportController::class, 'pdf'])->middleware('throttle:10,1,pdf');
+Route::get('/search', [ReportController::class, 'search'])->middleware('throttle:120,1,search');
