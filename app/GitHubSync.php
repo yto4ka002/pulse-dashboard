@@ -66,7 +66,7 @@ final class GitHubSync
 
     private function load(string $slug, int $id): void
     {
-        $since = CarbonImmutable::now()->startOfDay()->subDays(29);
+        $since = CarbonImmutable::now()->startOfDay()->subDays(59);
         $pulls = [];
         $runs = [];
         foreach (['open', 'closed'] as $state) {

@@ -50,8 +50,8 @@ class Dashboard
         }
         $failed = $scope->contains('failed', 1);
         $updated = $scope->min('synced_at');
-        $lead = (string) $request->session()->get('github_id') === (string) config('dashboard.lead') && ! $demo && config('dashboard.lead');
+        $lead = ! $demo && Workspace::manager();
 
-        return compact('demo', 'projects', 'project', 'days', 'start', 'tab', 'queue', 'late', 'merged', 'review', 'errors', 'total', 'passed', 'rate', 'series', 'failed', 'updated', 'lead');
+        return Insights::summary($scope, $start, $days, $merged->count(), $rate, $late, $failed) + compact('demo', 'projects', 'project', 'days', 'start', 'tab', 'queue', 'late', 'merged', 'review', 'errors', 'total', 'passed', 'rate', 'series', 'failed', 'updated', 'lead');
     }
 }
