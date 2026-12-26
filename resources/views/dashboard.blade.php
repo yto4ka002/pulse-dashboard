@@ -5,6 +5,7 @@
 <p class="muted"><span class="dot" style="color:{{ $failed || !$updated ? '#e49742':'#22b68b' }}"></span>
 {{ $updated ? 'Обновлено '.date('d.m в H:i',strtotime($updated)).' UTC' : 'Ожидается синхронизация' }}</p></div>
 <div class="actions">
+@if(!$demo && !App\Workspace::localAccess())<a class="btn" href="/repositories">Мои репозитории</a>@endif
 <form class="actions" id="filters" method="get" action="/">
 <input type="hidden" name="tab" value="{{ $tab }}">
 <select name="project" aria-label="Репозиторий">

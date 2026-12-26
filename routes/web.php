@@ -4,6 +4,7 @@ use App\Dashboard;
 use App\GeminiSummary;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\RepositoryController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\WorkController;
 use Illuminate\Http\Request;
@@ -17,6 +18,7 @@ Route::controller(TeamController::class)->group(function () {
     Route::post('/logout', 'logout');
 });
 Route::get('/export', ExportController::class);
+Route::get('/repositories', RepositoryController::class)->middleware('throttle:60,1,repos');
 
 Route::controller(WorkController::class)->group(function () {
     Route::get('/{page}', 'page')->whereIn('page', ['board', 'sprints', 'team', 'calendar', 'notifications', 'reports', 'history']);

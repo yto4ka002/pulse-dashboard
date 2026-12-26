@@ -64,6 +64,7 @@ class TeamController extends Controller
         abort_unless(Workspace::signIn($id, $user['login'] ?? null), 403);
         $request->session()->regenerate();
         $request->session()->put('github_id', $id);
+        $request->session()->put('github_access', encrypt($token));
 
         return redirect('/');
     }
