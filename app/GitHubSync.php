@@ -67,6 +67,16 @@ final class GitHubSync
     private function load(string $slug, int $id): void
     {
         $since = CarbonImmutable::now()->startOfDay()->subDays(59);
+        $commits = [];
+        foreach ($this->pages("$slug/commits", ['since' => $since->toIso8601String()]) as $entry) {
+            $commits[$entry['sha']] = [
+                'project_id' => $id, 'sha' => $entry['sha'],
+                'author' => $entry['author']['login'] ?? 'Без аккаунта GitHub',
+                'github_id' => $entry['author']['id'] ?? null,
+                'subject' => strtok($entry['commit']['message'], "\r\n") ?: 'Без описания',
+                'committed_at' => CarbonImmutable::parse($entry['commit']['committer']['date'])->utc(),
+            ];
+        }
         $pulls = [];
         $runs = [];
         foreach (['open', 'closed'] as $state) {
@@ -102,8 +112,8 @@ final class GitHubSync
                 }
             }
         }
-        DB::transaction(function () use ($id, $pulls, $runs) {
-            foreach (['pulls' => $pulls, 'runs' => $runs] as $table => $rows) {
+        DB::transaction(function () use ($id, $pulls, $runs, $commits) {
+            foreach (['pulls' => $pulls, 'runs' => $runs, 'git_commits' => $commits] as $table => $rows) {
                 DB::table($table)->where('project_id', $id)->delete();
                 foreach (array_chunk(array_values($rows), 80) as $chunk) {
                     DB::table($table)->insert($chunk);

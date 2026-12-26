@@ -20,6 +20,9 @@ class GitHubTest extends TestCase
             if ($failed) {
                 return Http::response([], 503);
             }
+            if (str_contains($request->url(), '/commits')) {
+                return Http::response([['sha' => str_repeat('a', 40), 'author' => ['login' => 'dev', 'id' => 1], 'commit' => ['message' => "Real title\nbody", 'committer' => ['date' => $date]]]]);
+            }
             if (str_contains($request->url(), 'reviews')) {
                 return Http::response([['user' => ['id' => 1], 'state' => 'COMMENTED', 'submitted_at' => $date]]);
             }
@@ -43,6 +46,8 @@ class GitHubTest extends TestCase
         $failed = true;
         $this->assertFalse($sync->refresh());
         $this->assertDatabaseCount('pulls', 1);
+        $this->assertDatabaseCount('git_commits', 1);
+        $this->assertDatabaseHas('git_commits', ['subject' => 'Real title', 'author' => 'dev']);
         $this->assertDatabaseHas('projects', ['failed' => 1]);
     }
 
