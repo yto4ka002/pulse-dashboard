@@ -24,6 +24,8 @@ x-pulse: &pulse
     GITHUB_CLIENT_ID: "${GITHUB_CLIENT_ID:-}"
     GITHUB_CLIENT_SECRET: "${GITHUB_CLIENT_SECRET:-}"
     TEAM_IDS: "${TEAM_IDS:-249853300,249831301,370141547}"
+    # Dedicated owner of this team's Docker deployment (yto4ka002).
+    PULSE_OWNER_ID: "${PULSE_OWNER_ID:-249853300}"
     LEAD_ID: "${LEAD_ID:-249853300}"
     GEMINI_MODEL: "${GEMINI_MODEL:-gemini-3.1-flash-lite}"
     GEMINI_API_KEY: "${GEMINI_API_KEY:-}"

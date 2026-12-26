@@ -39,7 +39,18 @@ class Workspace
 
     public static function adminId(): string
     {
-        return config('dashboard.demo') ? '249853300' : (string) config('dashboard.lead');
+        if (config('dashboard.demo')) {
+            return '249853300';
+        }
+
+        $owner = (string) config('dashboard.owner');
+
+        if ($owner !== '' && (in_array($owner, config('dashboard.members'), true)
+            || self::table('people')->where('github', $owner)->whereIn('state', ['invited', 'active'])->exists())) {
+            return $owner;
+        }
+
+        return trim((string) config('dashboard.lead'));
     }
 
     public static function members(): Collection

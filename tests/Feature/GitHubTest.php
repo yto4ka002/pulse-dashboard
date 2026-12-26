@@ -4,12 +4,55 @@ namespace Tests\Feature;
 
 use App\GitHubSync;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class GitHubTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_owner_can_manage_sprints_with_an_old_session_and_after_oauth(): void
+    {
+        config([
+            'dashboard.demo' => false, 'dashboard.container' => true,
+            'dashboard.owner' => '249853300', 'dashboard.lead' => 'stale',
+            'dashboard.members' => ['249853300', '370141547'],
+            'dashboard.client' => 'test', 'dashboard.secret' => 'test',
+        ]);
+        DB::table('people')->insert([
+            'demo' => false, 'github' => '249853300', 'login' => 'yto4ka002',
+            'role' => 'developer', 'state' => 'active',
+        ]);
+        $this->withSession(['github_id' => '249853300'])->get('/sprints')
+            ->assertOk()->assertSee('Руководитель')->assertSee('action="/work/cycles"', false);
+        $this->post('/logout');
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://github.com/*' => Http::response(['access_token' => 'mock']),
+            'api.github.com/*' => Http::response(['id' => 249853300, 'login' => 'yto4ka002']),
+        ]);
+        $redirect = $this->get('/login')->assertRedirect()->headers->get('Location');
+        parse_str(parse_url($redirect, PHP_URL_QUERY), $params);
+        $this->assertSame('select_account', $params['prompt']);
+        $this->get('/callback?code=x&state='.$params['state'])->assertRedirect('/');
+        $this->assertDatabaseHas('people', ['github' => '249853300', 'role' => 'lead']);
+        $this->get('/sprints')->assertSee('yto4ka002')->assertSee('Руководитель');
+        $this->post('/work/cycles', ['title' => 'Релиз', 'starts' => '2026-12-01', 'ends' => '2026-12-02'])->assertRedirect();
+        $this->assertDatabaseHas('cycles', ['title' => 'Релиз', 'demo' => false]);
+        $this->withSession(['github_id' => '370141547'])->get('/sprints')
+            ->assertSee('Разработчик')->assertDontSee('action="/work/cycles"', false);
+        $this->post('/work/cycles')->assertForbidden();
+    }
+
+    public function test_owner_must_belong_to_the_team_and_login_alone_grants_nothing(): void
+    {
+        config(['dashboard.demo' => false, 'dashboard.owner' => '249853300',
+            'dashboard.members' => ['42'], 'dashboard.lead' => '99']);
+        $this->withSession(['github_id' => '249853300'])->get('/sprints')->assertForbidden();
+        $this->assertTrue(\App\Workspace::signIn('42', 'yto4ka002'));
+        $this->withSession(['github_id' => '42'])->post('/work/cycles')->assertForbidden();
+    }
 
     public function test_sync_ignores_self_review_and_keeps_snapshot_on_failure(): void
     {

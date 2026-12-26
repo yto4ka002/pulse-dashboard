@@ -21,7 +21,14 @@ $unread=App\Bulletin::items(App\Workspace::actor())->where('seen',false)->count(
 @endforeach
 <div class="railfoot">Pulse · Engineering<br><small>Время в UTC</small></div></aside>
 <header><nav class="wrap"><button id="menu" aria-label="Меню">☰</button><button id="find">Поиск <kbd>Ctrl K</kbd></button>
-<span class="push tag blue">{{ config('dashboard.demo')?'Демо':(App\Workspace::localAccess()?'GitHub · локально':(App\Workspace::manager()?'Руководитель':'Разработчик')) }}</span>
+@if(config('dashboard.demo') || App\Workspace::localAccess())
+<span class="push tag blue">{{ config('dashboard.demo')?'Демо':'GitHub · локально' }}</span>
+@else
+@php($account = App\Workspace::members()->get(App\Workspace::actor()))
+<a href="/team#member-{{ $account->github }}" class="push tag blue pulse-account" title="GitHub ID {{ $account->github }}">
+    <span>{{ $account->login }}</span> · {{ $account->role === 'lead' ? 'Руководитель' : 'Разработчик' }}
+</a>
+@endif
 <button id="theme" title="Сменить тему" aria-label="Сменить тему">◐</button>
 @if(!config('dashboard.demo')&&!App\Workspace::localAccess())<form action="/logout" method="post">@csrf<button>Выйти</button></form>@endif
 </nav></header>

@@ -10,6 +10,7 @@ return [
     'demo' => env('DASHBOARD_DEMO', false),
     'members' => array_values(array_filter(array_map('trim', explode(',', env('TEAM_IDS', ''))))),
     'lead' => env('LEAD_ID'),
+    'owner' => trim((string) env('PULSE_OWNER_ID', '')),
     'client' => env('GITHUB_CLIENT_ID'),
     'secret' => env('GITHUB_CLIENT_SECRET'),
     'token' => env('GITHUB_READ_TOKEN'),

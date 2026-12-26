@@ -25,6 +25,15 @@ jobs:
           grep -q 'Обзор команды' /tmp/pulse.html
           grep -q 'Коммиты ·' /tmp/pulse.html
           curl -fsS http://localhost:8000/team > /dev/null
+          docker compose exec -T -e LEAD_ID=stale app php -r '
+            require "vendor/autoload.php";
+            $app = require "bootstrap/app.php";
+            $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            session()->put("github_id", "249853300");
+            if (!App\Workspace::manager()) exit(1);
+            session()->put("github_id", "370141547");
+            if (App\Workspace::manager()) exit(1);
+          '
           docker compose exec -T scheduler php artisan schedule:list | grep 'dashboard:sync'
           docker compose exec -T app sh -ec 'test ! -e .env && test ! -e docs && test -s /var/lib/pulse/app-key'
           docker compose exec -T app php -r '$db = new PDO("sqlite:".getenv("DB_DATABASE")); $db->exec("CREATE TABLE pulse_probe (id INTEGER)");'

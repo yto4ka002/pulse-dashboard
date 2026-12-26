@@ -89,3 +89,9 @@ a.line:hover{color:var(--purple)}
 .authors{max-height:230px;overflow:auto;margin:18px 0}
 .authors progress{height:10px;margin:6px 0 16px}
 .numbers{flex-wrap:wrap}
+.pulse-account span{max-width:16ch;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){
+    .workspace nav .tag.pulse-account:not(:last-child){display:flex;flex-direction:column;gap:0;font-size:11px}
+    .pulse-account span{max-width:12ch}
+    .workspace nav:has(.pulse-account){gap:4px;flex-wrap:wrap;height:auto;min-height:65px;padding:6px 0}
+}

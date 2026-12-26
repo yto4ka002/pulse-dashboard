@@ -43,7 +43,12 @@ class TeamController extends Controller
         abort_unless(config('dashboard.client') && config('dashboard.secret'), 503);
         $request->session()->put('state', $state = Str::random(48));
 
-        return redirect()->away('https://github.com/login/oauth/authorize?'.http_build_query(['client_id' => config('dashboard.client'), 'state' => $state, 'redirect_uri' => config('app.url').'/callback']));
+        return redirect()->away('https://github.com/login/oauth/authorize?'.http_build_query([
+            'client_id' => config('dashboard.client'),
+            'state' => $state,
+            'redirect_uri' => config('app.url').'/callback',
+            'prompt' => 'select_account',
+        ]));
     }
 
     public function callback(Request $request)
