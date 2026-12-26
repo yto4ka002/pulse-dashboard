@@ -1,0 +1,43 @@
+name: Docker smoke test
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and start without .env
+        run: |
+          test ! -e .env
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 120
+      - name: Verify the dashboard, scheduler and persistence
+        run: |
+          set -eu
+          curl -fsS --max-time 100 http://127.0.0.1:8000/ > /tmp/pulse.html
+          grep -q 'Обзор команды' /tmp/pulse.html
+          grep -q 'Коммиты ·' /tmp/pulse.html
+          curl -fsS http://localhost:8000/team > /dev/null
+          docker compose exec -T scheduler php artisan schedule:list | grep 'dashboard:sync'
+          docker compose exec -T app sh -ec 'test ! -e .env && test ! -e docs && test -s /var/lib/pulse/app-key'
+          docker compose exec -T app php -r '$db = new PDO("sqlite:".getenv("DB_DATABASE")); $db->exec("CREATE TABLE pulse_probe (id INTEGER)");'
+          before=$(docker compose exec -T app sha256sum /var/lib/pulse/app-key)
+          docker compose down
+          docker compose up --wait --wait-timeout 120
+          test "$before" = "$(docker compose exec -T scheduler sha256sum /var/lib/pulse/app-key)"
+          docker compose exec -T app php -r '(new PDO("sqlite:".getenv("DB_DATABASE")))->query("SELECT * FROM pulse_probe");'
+          curl -fsS http://127.0.0.1:8000/health
+          docker compose ps
+      - name: Show startup logs on failure
+        if: failure()
+        run: docker compose logs --tail 100
+      - name: Clean up runner
+        if: always()
+        run: docker compose down -v
