@@ -6,6 +6,8 @@ use App\Dashboard;
 use App\GitHubSync;
 use App\Workspace;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -17,13 +19,20 @@ class TeamController extends Controller
             return app()->environment(['local', 'testing']);
         }
 
-        return Workspace::members()->get((string) $request->session()->get('github_id'))?->state === 'active';
+        return Workspace::localAccess() || Workspace::members()->get((string) $request->session()->get('github_id'))?->state === 'active';
     }
 
     public function index(Request $request, Dashboard $dashboard)
     {
         if (! self::allowed($request)) {
             return response()->view('login', [], 403);
+        }
+
+        if (! app()->runningUnitTests() && ! config('dashboard.demo') && Cache::add('pulse-sync-on-open', true, 900)) {
+            $fresh = DB::table('projects')->where('demo', false)->whereIn('slug', config('dashboard.projects'))->where('synced_at', '>=', now()->subMinutes(15))->count();
+            if ($fresh < count(config('dashboard.projects'))) {
+                app(GitHubSync::class)->refresh();
+            }
         }
 
         return view('dashboard', $dashboard->data($request));

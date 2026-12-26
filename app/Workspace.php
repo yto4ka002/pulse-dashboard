@@ -19,8 +19,20 @@ class Workspace
         return DB::table($name)->where('demo', config('dashboard.demo'));
     }
 
+    public static function localAccess(): bool
+    {
+        return config('dashboard.local_access') && ! config('dashboard.demo') && app()->environment('local')
+            && PHP_SAPI === 'cli-server' && ! config('dashboard.client') && ! config('dashboard.secret')
+            && request()->server('REMOTE_ADDR') === '127.0.0.1' && request()->getHost() === '127.0.0.1'
+            && ! request()->headers->has('X-Forwarded-For') && ! request()->headers->has('Forwarded');
+    }
+
     public static function actor(): string
     {
+        if (self::localAccess()) {
+            return 'local';
+        }
+
         return config('dashboard.demo') ? '249853300' : (string) session('github_id');
     }
 
@@ -49,7 +61,7 @@ class Workspace
 
     public static function manager(): bool
     {
-        return self::members()->get(self::actor())?->role === 'lead';
+        return self::localAccess() || self::members()->get(self::actor())?->role === 'lead';
     }
 
     public static function audit(string $message): void

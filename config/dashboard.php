@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'local_access' => env('PULSE_LOCAL_ACCESS', false),
+    'gemini' => env('GEMINI_API_KEY'),
+    'model' => env('GEMINI_MODEL', 'gemini-3.1-flash-lite'),
     'bot' => env('TELEGRAM_BOT_TOKEN'),
     'chat' => env('TELEGRAM_CHAT_ID'),
     'demo' => env('DASHBOARD_DEMO', false),
