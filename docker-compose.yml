@@ -1,0 +1,40 @@
+name: pulse
+
+services:
+  app:
+    build: .
+    image: pulse:local
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./.env:/var/www/html/.env
+      - ./database:/var/www/html/database
+      - ./storage:/var/www/html/storage
+    environment:
+      APP_KEY: "base64:J02YlTVopmqmIJ1SOw2rNrQoYumXzppm1ECcjO/+pGE="
+      DB_SEED: "true"          
+      LOG_CHANNEL: stderr
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 10s
+
+  scheduler:
+    build: .
+    image: pulse:local
+    pull_policy: never
+    volumes:
+      - ./.env:/var/www/html/.env
+      - ./database:/var/www/html/database
+      - ./storage:/var/www/html/storage
+    environment:
+      APP_KEY: "base64:J02YlTVopmqmIJ1SOw2rNrQoYumXzppm1ECcjO/+pGE="
+      LOG_CHANNEL: stderr
+    entrypoint: ["php", "artisan", "schedule:work"]   # ваш dashboard:sync каждые 15 мин
+    depends_on:
+      app: { condition: service_healthy }
+    restart: unless-stopped

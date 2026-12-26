@@ -37,3 +37,5 @@ Route::post('/summary', function (Request $request, Dashboard $dashboard, Gemini
         return response()->json(['error' => $error->getMessage()], 503);
     }
 })->middleware('throttle:5,1,summary');
+
+Route::get('/health', fn () => response()->json(['status' => 'ok']));	
