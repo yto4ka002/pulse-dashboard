@@ -1,9 +1,12 @@
 <?php
 
+use App\Dashboard;
+use App\GeminiSummary;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\WorkController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::controller(TeamController::class)->group(function () {
@@ -24,3 +27,13 @@ Route::controller(WorkController::class)->group(function () {
 
 Route::get('/export.pdf', [ReportController::class, 'pdf'])->middleware('throttle:10,1,pdf');
 Route::get('/search', [ReportController::class, 'search'])->middleware('throttle:120,1,search');
+
+Route::post('/summary', function (Request $request, Dashboard $dashboard, GeminiSummary $ai) {
+    abort_unless(TeamController::allowed($request) && ! config('dashboard.demo'), 403);
+    $data = $dashboard->data($request);
+    try {
+        return response()->json(['summary' => $ai->generate($data)]);
+    } catch (DomainException $error) {
+        return response()->json(['error' => $error->getMessage()], 503);
+    }
+})->middleware('throttle:5,1,summary');
