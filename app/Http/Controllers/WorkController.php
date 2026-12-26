@@ -35,6 +35,7 @@ class WorkController extends Controller
             $extra['reports'] = Daily::history();
         }
         if ($page === 'team') {
+            $extra['history'] = DB::table('git_commits')->whereIn('project_id', Bulletin::projects()->keys())->orderByDesc('committed_at')->get();
             $extra['pulls'] = DB::table('pulls')->whereIn('project_id', $dashboard->data($r)['projects']->keys())->orderByDesc('opened')->get();
         }
 

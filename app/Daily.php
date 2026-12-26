@@ -17,7 +17,7 @@ class Daily
         $runs = DB::table('runs')->whereIn('project_id', $ids)->whereBetween('finished', $interval)->pluck('result');
         $done = Workspace::table('tickets')->whereBetween('completed', $interval)->pluck('title');
         $events = Workspace::table('agenda')->where('day', $day)->pluck('title');
-        $lines = ["Слияния PR · $merged", 'Успешные CI · '.$runs->filter(fn ($v) => $v === 'success')->count().' из '.$runs->count(), 'Завершено задач · '.$done->count()];
+        $lines = ['Коммиты · '.DB::table('git_commits')->whereIn('project_id', $ids)->whereBetween('committed_at', $interval)->count(), "Слияния PR · $merged", 'Успешные CI · '.$runs->filter(fn ($v) => $v === 'success')->count().' из '.$runs->count(), 'Завершено задач · '.$done->count()];
         foreach ($done as $name) {
             $lines[] = '✓ '.$name;
         }

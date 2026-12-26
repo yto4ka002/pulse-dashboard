@@ -18,11 +18,20 @@ class Dashboard
             ->orderBy('slug')->get()->keyBy('id');
         $days = $request->integer('days', 14);
         $project = $request->integer('project');
-        $tab = $request->query('tab', 'queue');
-        abort_unless(in_array($days, [7, 14, 30], true) && (! $project || $projects->has($project)) && in_array($tab, ['queue', 'merged', 'errors'], true), 404);
+        $tab = $request->query('tab', $demo ? 'queue' : 'commits');
+        abort_unless(in_array($days, [7, 14, 30], true) && (! $project || $projects->has($project)) && in_array($tab, ['queue', 'merged', 'errors', 'commits'], true), 404);
         $scope = $project ? $projects->only([$project]) : $projects;
         $now = CarbonImmutable::now();
         $start = $now->startOfDay()->subDays($days - 1);
+        $history = DB::table('git_commits')->whereIn('project_id', $scope->keys())->orderByDesc('committed_at')->orderBy('id')->get();
+        $commits = $history->where('committed_at', '>=', $start->toDateTimeString());
+        foreach ($commits as $commit) {
+            $commit->slug = $projects[$commit->project_id]->slug;
+            $commit->url = "https://github.com/$commit->slug/commit/$commit->sha";
+        }
+        $authors = $commits->countBy('author')->sortDesc();
+        $commitDays = $history->countBy(fn ($commit) => substr($commit->committed_at, 0, 10));
+        $commitSeries = [];
         $pulls = DB::table('pulls')->whereIn('project_id', $scope->keys())->orderBy('opened')->get();
         $queue = $pulls->where('waiting', 1);
         foreach ($pulls as $p) {
@@ -46,12 +55,13 @@ class Dashboard
         $series = [];
         for ($i = 0; $i < $days; $i++) {
             $date = $start->addDays($i);
+            $commitSeries[$date->format('d.m')] = $commitDays->get($date->toDateString(), 0);
             $series[$date->format('d.m')] = $merged->filter(fn ($p) => str_starts_with($p->merged, $date->toDateString()))->count();
         }
         $failed = $scope->contains('failed', 1);
         $updated = $scope->min('synced_at');
         $lead = ! $demo && Workspace::manager();
 
-        return Insights::summary($scope, $start, $days, $merged->count(), $rate, $late, $failed) + compact('demo', 'projects', 'project', 'days', 'start', 'tab', 'queue', 'late', 'merged', 'review', 'errors', 'total', 'passed', 'rate', 'series', 'failed', 'updated', 'lead');
+        return Insights::summary($scope, $start, $days, $merged->count(), $rate, $late, $failed) + compact('commits', 'authors', 'commitDays', 'commitSeries', 'demo', 'projects', 'project', 'days', 'start', 'tab', 'queue', 'late', 'merged', 'review', 'errors', 'total', 'passed', 'rate', 'series', 'failed', 'updated', 'lead');
     }
 }

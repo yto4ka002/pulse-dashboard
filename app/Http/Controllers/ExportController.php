@@ -21,6 +21,10 @@ class ExportController extends Controller
             $write('Репозиторий', 'Дней', 'Очередь', 'От 24 ч', 'Медиана ревью', 'Слито PR', 'Успешные CI', 'Ошибки CI', 'Успех CI (%)');
             $write(preg_match('/^[=+\-@]/', $project) ? "'".$project : $project, $d['days'], $d['queue']->count(), $d['late'], $d['review'], $d['merged']->count(), $d['passed'], $d['errors']->count(), $d['rate'] ?? 'Нет данных');
             $write();
+            $write('Коммиты за период', $d['commits']->count());
+            foreach ($d['authors'] as $login => $count) {
+                $write("'@".$login, $count);
+            }
             $write('Дата (UTC)', 'Слито PR');
             foreach (array_values($d['series']) as $offset => $count) {
                 $write($d['start']->addDays($offset)->toDateString(), $count);
