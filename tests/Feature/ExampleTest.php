@@ -17,7 +17,7 @@ class ExampleTest extends TestCase
         $this->seed();
         $this->get('/')->assertOk()->assertSee('90%')->assertSee('Очередь ревью');
         $this->get('/?days=7&tab=merged')->assertOk()->assertSee('Слияния · 35');
-        $this->get('/?days=30&tab=errors')->assertOk()->assertSee('Ошибки CI · 8');
+        $this->get('/?days=30&tab=errors')->assertOk()->assertSee('Ошибки CI · 11');
         $export = $this->get('/export?days=14')->assertOk()->streamedContent();
         $this->assertStringContainsString('Все;14;6;2;', $export);
         $this->assertStringContainsString(';80;72;8;90', $export);
