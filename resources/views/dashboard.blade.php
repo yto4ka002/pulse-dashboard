@@ -1,17 +1,4 @@
 @extends('layout')
-@section('nav')
-<div class="links">
-<a href="{{ request()->fullUrlWithQuery(['tab'=>'queue']) }}" class="active">Обзор</a>
-<a href="{{ request()->fullUrlWithQuery(['tab'=>'merged']) }}#activity">Слияния</a>
-<a href="{{ request()->fullUrlWithQuery(['tab'=>'errors']) }}#activity">Ошибки CI</a>
-</div>
-@if($demo)
-<span class="push tag blue">Демо-данные</span><span class="avatar">ДК</span>
-@else
-<span class="push muted optional">{{ $lead ? 'Руководитель' : 'Разработчик' }}</span>
-<form action="/logout" method="post">@csrf<button>Выйти</button></form>
-@endif
-@endsection
 @section('main')
 <section class="heading row">
 <div><h1>Обзор команды</h1>
@@ -30,9 +17,9 @@
 <noscript><button>Применить</button></noscript>
 </form>
 @if($lead)<form method="post" action="/refresh">@csrf<button>Обновить</button></form>@endif
-<a class="btn primary" href="/export?{{ http_build_query(compact('project','days')) }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Экспорт CSV</a>
+<a class="btn primary" href="/export?{{ http_build_query(compact('project','days')) }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>CSV</a><a class="btn" href="/export.pdf?{{ http_build_query(compact('project','days')) }}">PDF ↓</a>
 </div></section>
-@if(session('notice'))<p class="note blue">{{ session('notice') }}</p>@endif
+
 @if($failed)<p class="note orange">Сбой синхронизации. Показаны последние доступные данные.</p>@endif
 @php
 $cards=[
@@ -51,6 +38,14 @@ $cards=[
 </a>
 @endforeach
 </div>
+<section class="card insights block">
+<div><small>Индекс здоровья</small><h2>{{ $score===null?'Нет данных CI':$score.' / 100' }}</h2>
+<details><summary>Как рассчитан</summary>Из 100 вычитается 0,6 балла за каждый процент ошибок CI, по 5 баллов за ожидание от суток (до 30) и 10 за сбой обновления.
+@foreach($costs as $reason=>$cost)<p>{{ $reason }} · −{{ $cost }}</p>@endforeach</details></div>
+<div><small>Сравнение с {{ $before->format('d.m') }} — {{ $start->subDay()->format('d.m') }}</small>
+<p>Слияния <b>{{ $delta>0?'+':'' }}{{ $delta }}</b> · было {{ $previous }}</p>
+<p>CI <b>{{ $change===null?'нет сравнения':($change>0?'+':'').$change.' п. п.' }}</b></p></div>
+<div>@include('heat')</div></section>
 <div class="grid">
 <section class="card plot">
 <div class="row"><h2>Динамика слияний</h2><small class="legend"><i class="dot" style="color:#6156df"></i> Слито PR</small></div>
