@@ -10,7 +10,7 @@ x-pulse: &pulse
     APP_URL: "${APP_URL:-http://127.0.0.1:8000}"
     DB_DATABASE: /var/lib/pulse/database.sqlite
     DASHBOARD_DEMO: "${DASHBOARD_DEMO:-false}"
-    PULSE_LOCAL_ACCESS: "${PULSE_DOCKER_LOCAL_ACCESS:-true}"
+    PULSE_LOCAL_ACCESS: "${PULSE_DOCKER_LOCAL_ACCESS:-false}"
     PULSE_CONTAINER: "true"
     GITHUB_PROJECTS: "${GITHUB_PROJECTS:-yto4ka002/pulse-dashboard}"
     GITHUB_READ_TOKEN: "${GITHUB_READ_TOKEN:-}"

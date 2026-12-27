@@ -3,6 +3,7 @@ mod db;
 mod export;
 mod github;
 mod jobs;
+mod spaces;
 use anyhow::{Context, Result, bail, ensure};
 use axum::{
     Json, Router,
@@ -64,6 +65,9 @@ const MENU: [(&str, &str); 9] = [
 #[derive(Clone, Default)]
 struct Session {
     actor: String,
+    login: String,
+    slug: String,
+    repo: u64,
     token: String,
     csrf: String,
     state: String,
@@ -146,7 +150,13 @@ fn handle(ip: SocketAddr, m: Method, u: Uri, h: HeaderMap, b: Bytes) -> Result<R
         && !h.contains_key("x-forwarded-for");
     if matches!(
         path,
-        "/login" | "/callback" | "/refresh" | "/summary" | "/repositories" | "/export.pdf"
+        "/connect"
+            | "/login"
+            | "/callback"
+            | "/refresh"
+            | "/summary"
+            | "/repositories"
+            | "/export.pdf"
     ) {
         let mut map = LIMIT.lock().unwrap();
         let window = format!("{}:", now / 60);
@@ -161,6 +171,50 @@ fn handle(ip: SocketAddr, m: Method, u: Uri, h: HeaderMap, b: Bytes) -> Result<R
         *n += 1;
         ensure!(*n <= limit, "limit");
     }
+    if !demo()
+        && ((path == "/connect")
+            || (path == "/login" && !oauth)
+            || (path == "/"
+                && !post
+                && !local
+                && session.as_ref().is_none_or(|s| s.actor.is_empty())))
+    {
+        if post {
+            ensure!(
+                path == "/connect"
+                    && (callback().starts_with("https://")
+                        || matches!(
+                            header("host").split(':').next(),
+                            Some("localhost" | "127.0.0.1")
+                        )),
+                "forbidden"
+            );
+            let f: Fields = serde_urlencoded::from_bytes(&b).context("invalid")?;
+            let pending = session.context("forbidden")?;
+            ensure!(
+                !pending.csrf.is_empty() && pending.csrf == field(&f, "_token"),
+                "forbidden"
+            );
+            let account = spaces::signin(&f)?;
+            SESSIONS.lock().unwrap().remove(sid);
+            return Ok(cookie(
+                Redirect::to("/repositories").into_response(),
+                &insert(account),
+            ));
+        }
+        let id = insert(Session::default());
+        let csrf = SESSIONS.lock().unwrap()[&id].csrf.clone();
+        let mut env = minijinja::Environment::new();
+        env.add_template("login.html", include_str!("../templates/login.html"))?;
+        return Ok(cookie(
+            Html(
+                env.get_template("login.html")?
+                    .render(json!({"csrf":csrf,"oauth":oauth}))?,
+            )
+            .into_response(),
+            &id,
+        ));
+    }
     if path == "/login" && !post && oauth {
         let state = nonce();
         let query = serde_urlencoded::to_string([
@@ -168,6 +222,7 @@ fn handle(ip: SocketAddr, m: Method, u: Uri, h: HeaderMap, b: Bytes) -> Result<R
             ("state", state.clone()),
             ("redirect_uri", callback()),
             ("prompt", "select_account".into()),
+            ("scope", "repo".into()),
         ])?;
         SESSIONS.lock().unwrap().remove(sid);
         return Ok(cookie(
@@ -188,11 +243,11 @@ fn handle(ip: SocketAddr, m: Method, u: Uri, h: HeaderMap, b: Bytes) -> Result<R
             "forbidden"
         );
         let (actor, login, token) = github::oauth(field(&q, "code"))?;
-        ensure!(db.execute("UPDATE people SET login=?,state='active',role=CASE WHEN github=? THEN 'lead' ELSE role END WHERE demo=0 AND github=? AND state IN ('invited','active')",params![login,owner(),actor])?==1,"forbidden");
         return Ok(cookie(
-            Redirect::to("/").into_response(),
+            Redirect::to("/repositories").into_response(),
             &insert(Session {
                 actor,
+                login,
                 token,
                 ..Default::default()
             }),
@@ -211,33 +266,83 @@ fn handle(ip: SocketAddr, m: Method, u: Uri, h: HeaderMap, b: Bytes) -> Result<R
     } else {
         bail!("unauthorized")
     };
-    let user = if local && s.actor == "local" {
+    let account = !s.token.is_empty();
+    let local = local && !account;
+    let form: Fields = if post {
+        serde_urlencoded::from_bytes(&b).context("invalid")?
+    } else {
+        Fields::new()
+    };
+    if post {
+        ensure!(
+            !s.csrf.is_empty() && field(&form, "_token") == s.csrf,
+            "forbidden"
+        );
+        if path == "/logout" {
+            SESSIONS.lock().unwrap().remove(sid);
+            return Ok(cookie(Redirect::to("/").into_response(), ""));
+        }
+        if account && matches!(path, "/choose" | "/create") {
+            let response = spaces::switch(s, &form, path == "/create")?;
+            SESSIONS.lock().unwrap().remove(sid);
+            return Ok(response);
+        }
+    }
+    if account && !post && path == "/repositories" {
+        return render(
+            json!({"path":path,"menu":MENU,"user":{"login":s.login},"csrf":s.csrf,"personal":github::personal(&s.token,&q)?,"slug":s.slug}),
+        );
+    }
+    let mut repo = V::Null;
+    if account {
+        if s.repo == 0 {
+            return Ok(Redirect::to("/repositories").into_response());
+        }
+        repo = spaces::selected(&s.token, &s.slug, s.repo)?;
+        db = spaces::connect(&s, &repo)?;
+        if path=="/"&&!post && db.execute("INSERT INTO pulse_cache(name,body,expires) SELECT 'sync','',unixepoch()+900 FROM projects WHERE failed=0 AND synced_at<datetime('now','-15 minutes') ON CONFLICT(name) DO UPDATE SET expires=excluded.expires WHERE pulse_cache.expires<=unixepoch()",[])?==1 {
+            let _=github::one(&mut db,&s.slug,&s.token);
+        }
+    }
+    let mut user = if local && s.actor == "local" {
         json!({"login":"Локально","role":"lead"})
     } else {
         member(&db, &s.actor)?
             .filter(|v| v["state"] == "active")
             .context("unauthorized")?
     };
+    let manage = !account || repo["permissions"]["admin"] == true;
+    if account && manage {
+        user["role"] = json!("lead");
+    }
     let admin = user["role"] == "lead";
-    scoped(&db)?;
+    if !account {
+        scoped(&db)?;
+    }
     if post {
-        let form: Fields = serde_urlencoded::from_bytes(&b).context("invalid")?;
-        ensure!(
-            !s.csrf.is_empty() && s.csrf == field(&form, "_token"),
-            "forbidden"
-        );
+        if account && path.starts_with("/repo/") {
+            return spaces::manage(&s, &repo, path, &form, &mut db);
+        }
+        if account && path == "/members" {
+            ensure!(
+                manage
+                    && field(&form, "role") != "blocked"
+                    && member(&db, field(&form, "github"))?.is_some(),
+                "forbidden"
+            );
+        }
         let to = match path {
-            "/logout" => {
-                SESSIONS.lock().unwrap().remove(sid);
-                return Ok(cookie(Redirect::to("/").into_response(), ""));
-            }
             "/read" => {
                 jobs::mark(&db, &s.actor, &jobs::alerts(&db, &s.actor)?)?;
                 "/notifications"
             }
             "/refresh" => {
                 ensure!(admin && !demo(), "forbidden");
-                github::refresh(&mut db)?;
+                if account {
+                    github::one(&mut db, &s.slug, &s.token)?;
+                } else {
+                    github::refresh(&mut db)?;
+                }
                 "/"
             }
             "/summary" => {
@@ -269,7 +374,7 @@ fn handle(ip: SocketAddr, m: Method, u: Uri, h: HeaderMap, b: Bytes) -> Result<R
         _ => {
             ensure!(MENU.iter().any(|(p, _)| *p == path), "missing");
             let alerts = jobs::alerts(&db, &s.actor)?;
-            let mut v = json!({"menu":MENU,"path":path,"user":user,"owner":owner(),"admin":admin,"local":local,"demo":demo(),"today":today().to_string(),"csrf":s.csrf,"gemini":!env("GEMINI_API_KEY").is_empty(),"alerts":alerts,"unread":alerts.iter().filter(|a|a["seen"]==false).count()});
+            let mut v = json!({"menu":MENU,"path":path,"user":user,"owner":leader(&db)?,"admin":admin,"manage":manage,"slug":s.slug,"repo":repo,"local":local,"demo":demo(),"today":today().to_string(),"csrf":s.csrf,"gemini":!env("GEMINI_API_KEY").is_empty(),"alerts":alerts,"unread":alerts.iter().filter(|a|a["seen"]==false).count()});
             match path {
                 "/" => v["d"] = dashboard::data(&db, &q)?,
                 "/repositories" => {
@@ -296,8 +401,8 @@ async fn route(
 ) -> Response {
     let mut response=tokio::task::spawn_blocking(move||handle(ip,m,u,h,b)).await.unwrap_or_else(|_|Err(anyhow::anyhow!("internal"))).unwrap_or_else(|e|{
  let (status,msg)=match e.to_string().as_str(){
- "invalid"=>(422,"Проверьте поля формы"),"missing"=>(404,"Страница не найдена"),"forbidden"=>(403,"Доступ закрыт"),"limit"|"busy"=>(429,"Повторите через минуту"),"unauthorized"=>(403,"Войдите в Pulse через GitHub"),"github"=>(502,"GitHub не вернул данные"),_=>{if let Some(t)=e.downcast_ref::<minijinja::Error>(){eprintln!("{t}");} (500,"Ошибка сервера Pulse")}};
- (axum::http::StatusCode::from_u16(status).unwrap(),Html(format!("<meta charset=utf-8><link href=/pulse.css rel=stylesheet><main class=wrap><h1>Pulse</h1><p>{msg}</p><a class='btn primary' href=/login>Войти через GitHub</a><a href=/>На главную</a></main>"))).into_response()
+ "permission"=>(403,"Нет доступа к проекту. Проверьте права GitHub и разрешения токена."),"conflict"=>(409,"GitHub отклонил изменение. Проверьте имя, ветку и путь к файлу."),"invalid"=>(422,"Проверьте поля формы"),"missing"=>(404,"Страница не найдена"),"forbidden"=>(403,"Доступ закрыт"),"limit"|"busy"=>(429,"Повторите через минуту"),"unauthorized"=>(403,"Войдите в Pulse через GitHub"),"github"=>(502,"GitHub не вернул данные"),_=>{if let Some(t)=e.downcast_ref::<minijinja::Error>(){eprintln!("{t}");} (500,"Ошибка сервера Pulse")}};
+ (axum::http::StatusCode::from_u16(status).unwrap(),Html(format!("<meta charset=utf-8><link href=/pulse.css rel=stylesheet><main class=wrap><h1>Pulse</h1><p>{msg}</p><a class='btn primary' href=/login>Войти через GitHub</a><a href=/repositories>Мои репозитории</a> · <a href=/>На главную</a></main>"))).into_response()
  });
     for (k, v) in [
         ("cache-control", "private, no-store"),

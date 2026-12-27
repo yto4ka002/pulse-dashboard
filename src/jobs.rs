@@ -71,12 +71,32 @@ fn notify(db: &Connection) -> Result<()> {
 pub fn run(db: &mut Connection) -> Result<()> {
     let mut last = None;
     loop {
-        if !demo() && github::refresh(db).is_err() {
+        if !demo() && env("PULSE_LOCAL_ACCESS") == "true" && github::refresh(db).is_err() {
             eprintln!("GitHub sync failed");
         }
         scoped(db)?;
         if last != Some(today()) && Utc::now().format("%H:%M").to_string().as_str() >= "00:05" {
             capture(db, today() - Days::new(1))?;
+            if !demo() {
+                let root = std::path::PathBuf::from(setting("DB_DATABASE", "pulse.sqlite"))
+                    .with_file_name("workspaces");
+                if let Ok(files) = std::fs::read_dir(root) {
+                    for file in files.flatten() {
+                        let path = file.path();
+                        if path.extension().and_then(|s| s.to_str()) != Some("sqlite") {
+                            continue;
+                        }
+                        let result = (|| -> Result<()> {
+                            let space = Connection::open(path)?;
+                            space.execute_batch("CREATE TEMP TABLE scope AS SELECT id,slug FROM projects WHERE demo=0;")?;
+                            capture(&space, today() - Days::new(1))
+                        })();
+                        if result.is_err() {
+                            eprintln!("Workspace report failed");
+                        }
+                    }
+                }
+            }
             last = Some(today());
         }
         if notify(db).is_err() {

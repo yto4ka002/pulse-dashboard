@@ -217,6 +217,18 @@ fn snapshot(db: &mut Connection, api: &Api, id: i64) -> Result<()> {
     tx.commit()?;
     Ok(())
 }
+pub fn one(db: &mut Connection, slug: &str, token: &str) -> Result<()> {
+    let api = Api {
+        http: client()?,
+        key: token.into(),
+        slug: slug.into(),
+    };
+    if let Err(e) = snapshot(db, &api, 1) {
+        db.execute("UPDATE projects SET failed=1 WHERE id=1", [])?;
+        return Err(e);
+    }
+    Ok(())
+}
 pub fn refresh(db: &mut Connection) -> Result<()> {
     let _lock = SYNC.try_lock().map_err(|_| anyhow::anyhow!("busy"))?;
     ensure!(!demo(), "forbidden");

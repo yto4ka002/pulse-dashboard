@@ -1,7 +1,7 @@
 name: Rust and Docker
 on:
   push:
-    branches: [rust-backend, main]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +23,9 @@ jobs:
         run: |
           set -eu
           curl -fsS http://127.0.0.1:8000/ > /tmp/home
-          grep -q 'Обзор команды' /tmp/home
+          grep -q 'Ваши проекты GitHub' /tmp/home
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/board)" = 403
+          DASHBOARD_DEMO=true docker compose up --no-build -d --wait --wait-timeout 120
           for p in board calendar sprints team reports history notifications export export.pdf; do
             curl -fsS http://127.0.0.1:8000/$p -o /tmp/result
             test -s /tmp/result

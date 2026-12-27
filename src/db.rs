@@ -68,8 +68,18 @@ pub fn owner() -> String {
         setting("PULSE_OWNER_ID", &setting("LEAD_ID", "249853300"))
     }
 }
+pub fn leader(db: &Connection) -> Result<String> {
+    if db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_temp_master WHERE name='identity')",
+        [],
+        |r| r.get::<_, bool>(0),
+    )? {
+        return Ok(db.query_row("SELECT owner FROM identity", [], |r| r.get(0))?);
+    }
+    Ok(owner())
+}
 pub fn member(db: &Connection, id: &str) -> Result<Option<V>> {
-    Ok(rows(db,"SELECT *,CASE WHEN github=? THEN 'lead' ELSE role END AS role FROM people WHERE demo=? AND github=? AND state!='blocked'",params![owner(),demo(),id])?.pop())
+    Ok(rows(db,"SELECT *,CASE WHEN github=? THEN 'lead' ELSE role END AS role FROM people WHERE demo=? AND github=? AND state!='blocked'",params![leader(db)?,demo(),id])?.pop())
 }
 pub fn projects() -> Vec<String> {
     setting("GITHUB_PROJECTS", "yto4ka002/pulse-dashboard")
@@ -112,7 +122,7 @@ pub fn change(
     let (message, to) = if path == "/members" {
         let id = get("github");
         let role = get("role");
-        ensure!(admin && actor != id && owner() != id, "forbidden");
+        ensure!(admin && actor != id && leader(&tx)? != id, "forbidden");
         ensure!(
             valid_id(id) && matches!(role, "lead" | "developer" | "blocked"),
             "invalid"

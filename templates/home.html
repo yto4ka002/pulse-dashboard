@@ -1,6 +1,6 @@
 {% set query='?project='~d.project~'&days='~d.days %}
 <section class="heading row"><div><h1>Обзор команды</h1><p>{{ 'Обновлено '~d.updated~' UTC' if d.updated else 'Ожидается синхронизация' }}</p></div>
-<div class="actions">
+<div class="actions">{% if slug %}<button class="primary" data-open="commit">+ Коммит</button><dialog id="commit"><div class="row"><h2>Новый файл в {{ slug }}</h2><button data-close>×</button></div><form class="editor" method="post" action="/repo/commit">{{ token() }}<label>Путь нового файла<input name="file" placeholder="docs/notes.md" required></label><label>Содержимое<textarea name="content" required></textarea></label><label>Сообщение коммита<input name="message" required></label><small>Ветка {{ repo.default_branch }}. Существующие файлы не перезаписываются.</small><button class="primary">Отправить в GitHub</button></form></dialog>{% endif %}
 {% if not (local or demo) %}<a class="btn" href="/repositories">Мои репозитории</a>{% endif %}
 <form class="actions" id="filters"><input type="hidden" name="tab" value="{{ d.tab }}">
 <select name="project" aria-label="Репозиторий"><option value="0">Все репозитории</option>{% for p in d.projects %}<option value="{{ p.id }}" {% if d.project==p.id %}selected{% endif %}>{{ p.slug }}</option>{% endfor %}</select>

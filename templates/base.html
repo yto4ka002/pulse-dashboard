@@ -12,15 +12,15 @@
 <aside id="rail"><a class="brand" href="/"><svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12h5l4-9 4 18 4-9h5"/></svg>Pulse</a>
 <small>РАБОЧЕЕ ПРОСТРАНСТВО</small>
 
-{% for url,name in menu %}{% if url!='/repositories' or not (demo or local) %}
+{% for url,name in menu %}{% if (url!='/repositories' or not (demo or local)) and (url=='/repositories' or slug or demo or local) %}
 <a class="navitem {% if url==path %}current{% endif %}" href="{{ url }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="{{ icons[loop.index0] }}"/></svg>{{ name }}{% if url=='/notifications' and unread %}<b class="push">{{ unread }}</b>{% endif %}</a>
 {% endif %}{% endfor %}
 <div class="railfoot">Pulse · Engineering<br><small>Время в UTC</small></div></aside>
 <header><nav class="wrap"><button id="menu" aria-label="Меню">☰</button><button id="find">Поиск <kbd>Ctrl K</kbd></button>
 
-<a class="push tag blue pulse-account" href="/team"><span>{{ 'Демо' if demo else user.login }}</span> · {{ 'Руководитель' if admin else 'Разработчик' }}</a>
-<button id="theme" aria-label="Тема">◐</button>
+<a class="push tag blue pulse-account" href="/team"><span>{{ 'Демо' if demo else user.login }}</span> · {{ ('Руководитель' if admin else 'Разработчик') if path!='/repositories' else 'GitHub' }}</a>
+{% if slug %}<a href="/repositories" class="btn">{{ slug }} ⇄</a>{% endif %}<button id="theme" aria-label="Тема">◐</button>
 {% if not (demo or local) %}<form method="post" action="/logout">{{ token() }}<button>Выйти</button></form>{% endif %}
 </nav></header>
 <dialog id="finder"><div class="row"><input type="search" placeholder="Задачи, проекты, люди, PR…" aria-label="Глобальный поиск" maxlength="100"><button data-close>Esc</button></div><div id="results"></div></dialog>
-<main class="wrap">{% if path=='/' %}{% include 'home.html' %}{% elif path=='/repositories' %}{% include 'repos.html' %}{% else %}{% include 'work.html' %}{% endif %}</main></body></html>
+<main class="wrap">{% if local %}<a class="line" href="/connect">Войти в GitHub и выбрать проект →</a>{% endif %}{% if path=='/' %}{% include 'home.html' %}{% elif path=='/repositories' %}{% include 'repos.html' %}{% else %}{% include 'work.html' %}{% endif %}</main></body></html>

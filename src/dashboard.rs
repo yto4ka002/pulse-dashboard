@@ -175,7 +175,7 @@ pub fn workspace(db: &Connection, path: &str, q: &Fields, v: &mut V) -> Result<(
  (SELECT count(*) FROM pulls WHERE author=login AND merged IS NOT NULL AND project_id IN (SELECT id FROM scope)) AS prs,
  (SELECT count(*) FROM tickets WHERE owner=github AND stage='done' AND tickets.demo=people.demo) AS done,
  (SELECT count(*) FROM tickets WHERE owner=github AND stage!='done' AND tickets.demo=people.demo) AS tasks
- FROM people WHERE demo=? AND state!='blocked' ORDER BY login",params![owner(),demo()])?);
+ FROM people WHERE demo=? AND state!='blocked' ORDER BY login",params![leader(db)?,demo()])?);
     if path == "/team" {
         let history = rows(
             db,

@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "firebase": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "firebase-tools@16.0.1",
+        "mcp",
+        "--dir",
+        "."
+      ]
+    }
+  }
+}
