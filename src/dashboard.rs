@@ -172,9 +172,52 @@ pub fn search(db: &Connection, q: &str) -> Result<V> {
 pub fn workspace(db: &Connection, path: &str, q: &Fields, v: &mut V) -> Result<()> {
     v["people"]=json!(rows(db,"SELECT *,CASE WHEN github=? THEN 'lead' ELSE role END AS role,
  (SELECT count(*) FROM git_commits WHERE github_id=github AND project_id IN (SELECT id FROM scope)) AS commits,
- (SELECT count(*) FROM pulls WHERE author=login AND project_id IN (SELECT id FROM scope)) AS prs,
+ (SELECT count(*) FROM pulls WHERE author=login AND merged IS NOT NULL AND project_id IN (SELECT id FROM scope)) AS prs,
+ (SELECT count(*) FROM tickets WHERE owner=github AND stage='done' AND tickets.demo=people.demo) AS done,
  (SELECT count(*) FROM tickets WHERE owner=github AND stage!='done' AND tickets.demo=people.demo) AS tasks
  FROM people WHERE demo=? AND state!='blocked' ORDER BY login",params![owner(),demo()])?);
+    if path == "/team" {
+        let history = rows(
+            db,
+            "SELECT github_id, committed_at, sha, subject, slug FROM git_commits JOIN scope ON scope.id=project_id ORDER BY committed_at DESC",
+            [],
+        )?;
+        let pulls = rows(
+            db,
+            "SELECT author, merged, number, title, slug FROM pulls JOIN scope ON scope.id=project_id ORDER BY opened DESC",
+            [],
+        )?;
+        for person in v["people"].as_array_mut().context("people")? {
+            let mine: Vec<_> = history
+                .iter()
+                .filter(|c| c["github_id"] == person["github"])
+                .collect();
+            let work: Vec<_> = pulls
+                .iter()
+                .filter(|p| p["author"] == person["login"])
+                .collect();
+            person["history"] = json!(mine.iter().take(5).collect::<Vec<_>>());
+            person["work"] = json!(work.iter().take(5).collect::<Vec<_>>());
+            person["activity"] = json!(
+                (0..56)
+                    .rev()
+                    .map(|offset| {
+                        let day = (today() - Days::new(offset)).to_string();
+                        let amount = if demo() {
+                            work.iter()
+                                .filter(|p| text(p, "merged").starts_with(&day))
+                                .count()
+                        } else {
+                            mine.iter()
+                                .filter(|c| text(c, "committed_at").starts_with(&day))
+                                .count()
+                        };
+                        json!([day, amount])
+                    })
+                    .collect::<Vec<_>>()
+            );
+        }
+    }
     v["cycles"] = json!(rows(
         db,
         "SELECT c.*,count(t.id) AS total,coalesce(sum(t.stage='done'),0) AS done FROM cycles c LEFT JOIN tickets t ON c.id=t.cycle_id AND t.demo=c.demo WHERE c.demo=? GROUP BY c.id ORDER BY starts DESC",

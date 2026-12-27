@@ -4,7 +4,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY src src
 COPY public public
 COPY templates templates
-RUN cargo test --locked && cargo build --locked --release
+RUN cargo test --locked --release && cargo build --locked --release
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates fonts-dejavu-core wget && rm -rf /var/lib/apt/lists/* \
