@@ -7,15 +7,8 @@ x-pulse: &pulse
   volumes:
     - pulse-data:/var/lib/pulse
   environment:
-    APP_ENV: local
-    APP_DEBUG: "false"
-    APP_URL: http://127.0.0.1:8000
-    APP_NAME: Pulse
-    LOG_CHANNEL: stderr
-    DB_CONNECTION: sqlite
+    APP_URL: "${APP_URL:-http://127.0.0.1:8000}"
     DB_DATABASE: /var/lib/pulse/database.sqlite
-    SESSION_DRIVER: database
-    CACHE_STORE: database
     DASHBOARD_DEMO: "${DASHBOARD_DEMO:-false}"
     PULSE_LOCAL_ACCESS: "${PULSE_DOCKER_LOCAL_ACCESS:-true}"
     PULSE_CONTAINER: "true"
@@ -36,7 +29,7 @@ services:
   app:
     <<: *pulse
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${PULSE_PORT:-8000}:8000"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/health"]
       interval: 10s
@@ -46,7 +39,7 @@ services:
 
   scheduler:
     <<: *pulse
-    command: ["php", "artisan", "schedule:work"]
+    command: ["scheduler"]
     depends_on:
       app:
         condition: service_healthy

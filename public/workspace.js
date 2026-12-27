@@ -16,7 +16,7 @@ document.addEventListener('click', event => {
     if (button?.hasAttribute('data-close')) button.closest('dialog').close();
     if (button?.dataset.open) {
         const dialog = byId(button.dataset.open);
-        if (dialog.id === 'new') dialog.querySelector('[name=stage]').value = button.dataset.newstage || 'todo';
+        if (dialog.id === 'new' && dialog.querySelector('[name=stage]')) dialog.querySelector('[name=stage]').value = button.dataset.newstage || 'todo';
         dialog.showModal();
     }
 });
@@ -92,7 +92,7 @@ aiForm?.addEventListener('submit',async event => {
     button.disabled = true;
     output.textContent = 'Gemini анализирует показатели…';
     try {
-        const response = await fetch(aiForm.action, {method:'POST', body:new FormData(aiForm), headers:{Accept:'application/json'}});
+        const response = await fetch(aiForm.action, {method:'POST', body:new URLSearchParams(new FormData(aiForm)), headers:{Accept:'application/json'}});
         const data = await response.json();
         output.textContent = data.summary || data.error || (response.status === 429 ? 'Подождите минуту и попробуйте снова.' : 'Обновите страницу и повторите запрос.');
     } catch {

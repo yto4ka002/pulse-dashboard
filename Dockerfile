@@ -1,29 +1,16 @@
-FROM php:8.4-cli-alpine
+FROM rust:1-bookworm AS build
+WORKDIR /build
+COPY Cargo.toml Cargo.lock ./
+COPY src src
+COPY public public
+COPY templates templates
+RUN cargo test --locked && cargo build --locked --release
 
-RUN apk add --no-cache unzip \
- && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS \
- && docker-php-ext-install pcntl \
- && apk del .build-deps \
- && printf "variables_order=EGPCS\nrequest_order=GP\n" > /usr/local/etc/php/conf.d/99-laravel.ini
-
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
-WORKDIR /var/www/html
-ENV COMPOSER_ALLOW_SUPERUSER=1
-COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction --no-progress
-
-COPY . .
-RUN composer dump-autoload --optimize --no-dev --no-scripts \
- && composer check-platform-reqs --no-dev \
- && php -r 'new PDO("sqlite::memory:");' \
- && mkdir -p /var/lib/pulse storage/framework/cache/data storage/framework/sessions \
-             storage/framework/views storage/logs bootstrap/cache \
- && chown -R www-data:www-data /var/lib/pulse storage bootstrap/cache
-
-COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/pulse-start
-RUN sed -i 's/\r$//' /usr/local/bin/pulse-start
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates fonts-dejavu-core wget && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /var/lib/pulse && chown www-data:www-data /var/lib/pulse
+COPY --from=build /build/target/release/pulse /usr/local/bin/pulse
 USER www-data
-ENV PHP_CLI_SERVER_WORKERS=4
+ENV PULSE_BIND=0.0.0.0:8000 DB_DATABASE=/var/lib/pulse/database.sqlite
 EXPOSE 8000
-ENTRYPOINT ["/usr/local/bin/pulse-start"]
-CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]
+ENTRYPOINT ["/usr/local/bin/pulse"]

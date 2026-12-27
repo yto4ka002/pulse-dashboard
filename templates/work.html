@@ -1,0 +1,48 @@
+{% set stages=[['todo','К выполнению'],['doing','В работе'],['review','На проверке'],['done','Готово']] %}
+{% macro edit(kind,t) %}
+{% set url='/work/'~kind~('/'~t.id if t.id else '') %}
+<dialog id="{{ 'edit'~t.id if t.id else 'new' }}"><div class="row"><h2>{{ 'Изменить' if t.id else 'Создать' }}</h2><button data-close>×</button></div>
+<form method="post" class="editor" action="{{ url }}">{{ token() }}
+<label>Название<input name="title" value="{{ t.title }}" maxlength="110" required></label>
+{% if kind=='tickets' %}
+<label>Описание<textarea name="details" maxlength="1500">{{ t.details or '' }}</textarea></label>
+<label>Статус<select name="stage">{% for k,n in stages %}<option value="{{ k }}" {% if t.stage==k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+<label>Приоритет<select name="priority">{% for k,n in [['normal','Средний'],['high','Высокий'],['low','Низкий']] %}<option value="{{ k }}" {% if t.priority==k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+<label>Исполнитель<select name="owner"><option value="">Не назначен</option>{% for p in people if p.state=='active' %}<option value="{{ p.github }}" {% if t.owner==p.github %}selected{% endif %}>{{ p.login }}</option>{% endfor %}</select></label>
+<label>Спринт<select name="cycle_id"><option value="">Без спринта</option>{% for c in cycles %}<option value="{{ c.id }}" {% if t.cycle_id==c.id or (not t.id and selected==c.id) %}selected{% endif %}>{{ c.title }}</option>{% endfor %}</select></label>
+<label>Срок<input type="date" name="due" value="{{ t.due or '' }}"></label>
+{% elif kind=='cycles' %}
+<label>Начало<input type="date" name="starts" value="{{ t.starts or today }}" required></label><label>Конец<input type="date" name="ends" value="{{ t.ends or today }}" required></label>
+{% else %}
+<label>Событие<select name="kind"><option value="meeting">Встреча</option><option value="release" {% if t.kind=='release' %}selected{% endif %}>Релиз</option></select></label>
+<label>Дата<input type="date" name="day" value="{{ t.day or today }}" required></label><label>Время UTC<input type="time" name="time" value="{{ t.time or '10:00' }}" required></label>
+{% endif %}<button class="primary">Сохранить</button></form>
+{% if t.id %}<form data-remove method="post" action="{{ url }}">{{ token() }}<input type="hidden" name="_method" value="DELETE"><button>Удалить</button></form>{% endif %}</dialog>
+{% endmacro %}
+<div class="heading row"><h1>{% for k,n in menu if k==path %}{{ n }}{% endfor %}</h1>
+{% if path=='/board' %}<div class="actions"><form id="filters"><select name="cycle" aria-label="Спринт"><option value="0">Все спринты</option>{% for c in cycles %}<option value="{{ c.id }}" {% if selected==c.id %}selected{% endif %}>{{ c.title }}</option>{% endfor %}</select></form><button class="primary" data-open="new">+ Задача</button></div>
+{% elif path=='/sprints' and admin %}<button class="primary" data-open="new">+ Спринт</button>
+{% elif path=='/calendar' %}<div class="actions"><a class="btn" href="?month={{ prev }}">←</a>{{ month }}<a class="btn" href="?month={{ next }}">→</a><a href="/calendar">Сегодня</a>{% if admin %}<button class="primary" data-open="new">+ Событие</button>{% endif %}</div>
+{% elif path=='/notifications' %}<form method="post" action="/read">{{ token() }}<button>Прочитать все</button></form>{% endif %}</div>
+{% if path=='/board' %}
+{{ edit('tickets',{}) }}<div class="lanes">{% for k,n in stages %}<section class="lane" data-stage="{{ k }}"><h2>{{ n }}</h2>
+{% for t in tickets if t.stage==k and (not selected or t.cycle_id==selected) %}
+<button class="ticket" draggable="true" id="ticket-{{ t.id }}" data-open="edit{{ t.id }}"><small>#{{ t.id }} · {{ {'normal':'Средний','low':'Низкий','high':'Высокий'}[t.priority] }}</small><strong>{{ t.title }}</strong>{{ t.cycle or '' }}<div class="row">{{ t.login or 'Не назначен' }} <small>{{ t.due or '' }}</small></div></button>{{ edit('tickets',t) }}
+{% endfor %}<button data-open="new" data-newstage="{{ k }}">+ Задача</button></section>{% endfor %}</div>
+{% elif path=='/sprints' %}
+{% if admin %}{{ edit('cycles',{}) }}{% endif %}
+{% for c in cycles %}<section class="card block" id="cycle-{{ c.id }}"><div class="row"><h2>{{ c.title }}</h2>{% if admin %}<button data-open="edit{{ c.id }}">Изменить</button>{{ edit('cycles',c) }}{% endif %}</div>
+<p>{{ c.starts }} — {{ c.ends }}</p><progress value="{{ c.done }}" max="{{ c.total or 1 }}"></progress><a class="line" href="/board?cycle={{ c.id }}">На доске · выполнено {{ c.done }} из {{ c.total }} →</a></section>{% else %}<p>Спринтов пока нет.</p>{% endfor %}
+{% elif path=='/calendar' %}
+{% if admin %}{{ edit('agenda',{}) }}{% endif %}
+<div class="card scroll"><div class="month">{% for n in ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'] %}<b>{{ n }}</b>{% endfor %}{% for i in range(blank) %}<div></div>{% endfor %}
+{% for d in dates %}<div class="day {{ 'today' if d==today }}"><b>{{ d[8:] }}</b>{% for e in events if e.day==d %}<a class="blue" href="#event-{{ e.id }}">{{ e.time }} {{ e.title }}</a>{% endfor %}{% for t in tickets if t.due==d %}<a class="orange" href="/board#ticket-{{ t.id }}">{{ t.title }}</a>{% endfor %}{% for c in cycles if c.starts==d or c.ends==d %}<a class="green" href="/sprints#cycle-{{ c.id }}">{{ c.title }}</a>{% endfor %}</div>{% endfor %}</div></div>
+{% for e in events %}<div id="event-{{ e.id }}" class="card row">{{ e.day }} · {{ e.time }} · {{ 'Релиз' if e.kind=='release' else 'Встреча' }} · {{ e.title }}{% if admin %}<button data-open="edit{{ e.id }}">Изменить</button>{{ edit('agenda',e) }}{% endif %}</div>{% endfor %}
+{% elif path=='/team' %}
+{% macro roles(p) %}<select name="role"><option value="developer">Разработчик</option><option value="lead" {% if p.role=='lead' %}selected{% endif %}>Руководитель</option>{% if p.github %}<option value="blocked">Закрыть доступ</option>{% endif %}</select>{% endmacro %}
+{% if admin %}<form class="card actions block" method="post" action="/members">{{ token() }}<input required name="github" placeholder="GitHub ID" pattern="[1-9][0-9]{0,14}">{{ roles({}) }}<button class="primary">Пригласить</button></form>{% endif %}
+<div class="repo-grid">{% for p in people %}<article class="card" id="member-{{ p.github }}"><h2>{{ p.login }}</h2><small>{{ 'Руководитель' if p.role=='lead' else 'Разработчик' }} · #{{ p.github }} {{ 'Приглашён' if p.state=='invited' }}</small><p>Коммиты · {{ p.commits }} &nbsp; PR · {{ p.prs }} &nbsp; Открытые задачи · {{ p.tasks }}</p>
+{% if admin and p.github!=owner and p.github!=user.github %}<form class="actions" method="post" action="/members">{{ token() }}<input name="github" type="hidden" value="{{ p.github }}">{{ roles(p) }}<button>Сохранить</button></form>{% endif %}</article>{% endfor %}</div>
+{% elif path=='/history' %}{% for e in journal %}<article class="card block"><small>{{ e.created_at }} · {{ e.name }}</small><p>{{ e.message }}</p></article>{% else %}Изменений пока нет{% endfor %}
+{% elif path=='/reports' %}{% for r in reports %}<article class="card block"><h2>{{ r.day }}</h2><p style="white-space:pre-line">{{ r.body }}</p></article>{% endfor %}
+{% else %}{% for a in alerts %}<a class="card line" href="{{ a.link }}"><span class="tag {{ 'blue' if not a.seen }}">{{ a.label }}</span> {{ a.text }}</a>{% else %}Уведомлений нет{% endfor %}{% endif %}

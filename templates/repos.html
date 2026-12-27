@@ -1,0 +1,9 @@
+{% set p=personal %}<div class="heading row"><h1>Мои репозитории</h1><a href="/">Обзор команды</a></div>
+{% if p.login %}<a class="btn" href="/login">Войти через GitHub</a>
+{% elif p.repo %}{% set r=p.repo %}{% set url='https://github.com/'~r.full_name %}
+<section class="card block repo-info"><div class="row"><a href="?page={{ p.page }}">← К списку</a><a href="{{ url }}" rel="noreferrer">GitHub ↗</a></div><h2>{{ r.full_name }}</h2><p>{{ r.description or '' }}</p>{{ r.default_branch }} · {{ r.language or '—' }} · ★ {{ r.stargazers_count }} · Форки {{ r.forks_count }} · Задачи и PR {{ r.open_issues_count }}</section>
+{% if p.partial %}GitHub вернул не все данные{% endif %}
+<div class="repo-grid"><section class="card repo-info"><h2>Последние коммиты</h2>{% for c in p.commits %}<a class="repo-entry" href="{{ url }}/commit/{{ c.sha }}">{{ c.commit.message }}<br><small>{{ c.commit.author.name }} · {{ c.commit.author.date[:10] }}</small></a>{% else %}Нет коммитов{% endfor %}</section>
+<section class="card repo-info"><h2>Открытые задачи и PR</h2>{% for i in p.issues %}<a class="repo-entry" href="{{ url }}/{{ 'pull' if i.pull_request else 'issues' }}/{{ i.number }}">{{ 'PR' if i.pull_request else 'Задача' }} #{{ i.number }} · {{ i.title }}</a>{% else %}Нет открытых задач{% endfor %}</section></div>
+{% else %}<p>Проекты, доступные через ваш вход GitHub. Выбор виден только вам.</p><div class="repo-grid">{% for r in p.list %}<a class="card repo-info repo-link" href="?page={{ p.page }}&repo={{ r.id }}"><small>{{ 'Приватный' if r.private else 'Публичный' }} {{ '· Архив' if r.archived }}</small><h2>{{ r.full_name }}</h2><p>{{ r.description or '' }}</p><small>{{ r.language or '—' }} · ★ {{ r.stargazers_count }}</small></a>{% else %}Нет репозиториев{% endfor %}</div>
+{% if p.page>1 %}<a class="btn" href="?page={{ p.page-1 }}">← Назад</a>{% endif %}{% if p.next %}<a class="btn" href="?page={{ p.page+1 }}">Далее →</a>{% endif %}{% endif %}
